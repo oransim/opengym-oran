@@ -87,6 +87,72 @@
       ]
     },
     {
+      "id": "flex-front-splits-courtney",
+      "name": "Front splits routine",
+      "emoji": "stretch",
+      "excludeFromProgression": true,
+      "ex": [
+        {
+          "id": "cflex-supine-hamstring-kicks",
+          "sets": 1,
+          "mode": "reps",
+          "reps": 40,
+          "repsMin": 20,
+          "weight": 0,
+          "bodyweight": true,
+          "side": true,
+          "note": "Start with an easy kick and gradually lift higher over 10–20 reps per side."
+        },
+        {
+          "id": "1582",
+          "sets": 1,
+          "mode": "time",
+          "sec": 30,
+          "weight": 0,
+          "side": true,
+          "note": "Loop a resistance band around the raised foot and plant the other foot with the knee bent. Gently deepen the stretch during the hold."
+        },
+        {
+          "id": "4557",
+          "sets": 1,
+          "mode": "time",
+          "sec": 30,
+          "weight": 0,
+          "side": true,
+          "note": "Support the rear foot on the couch. Work toward bringing your arms behind you as you get comfortable."
+        },
+        {
+          "id": "8162",
+          "sets": 1,
+          "mode": "reps",
+          "reps": 40,
+          "repsMin": 20,
+          "weight": 0,
+          "bodyweight": true,
+          "side": true,
+          "note": "Lunge and lean for 10–20 reps per side. Rock from a low kneeling lunge to a straighter front leg. Use the couch for balance if needed."
+        },
+        {
+          "id": "4930",
+          "sets": 1,
+          "mode": "time",
+          "sec": 30,
+          "weight": 0,
+          "side": true,
+          "note": "Hold a low lunge with your rear knee down and torso upright."
+        },
+        {
+          "id": "cflex-block-assisted-front-split",
+          "sets": 1,
+          "mode": "time",
+          "sec": 30,
+          "weight": 0,
+          "side": true,
+          "note": "Use two yoga blocks under your hands. The reel shows 30–60 seconds per side."
+        }
+      ]
+    },
+    {
       "id": "flex-8a8d91f5197c",
       "name": "Pancake split routine",
       "emoji": "stretch",
@@ -673,6 +739,29 @@
       "custom": true,
       "desc": "Sit in a comfortable straddle with knees pointing up and legs active. Elevate your seat on a stable cushion or block if you cannot sit upright. Hinge forward from the hips with a long back, stopping at a range you control. Pause briefly, then return upright. Move slowly without bouncing, forcing depth or allowing the knees to roll inward. Use body weight only.",
       "url": "https://www.gymnasticbodies.com/exercises/pancake-good-morning"
+    },
+    {
+      "id": "cflex-supine-hamstring-kicks",
+      "n": "Supine hamstring kicks",
+      "bp": "upper legs",
+      "eq": "body weight",
+      "tg": "hamstring",
+      "primaries": ["hamstring"],
+      "secondaries": ["hip-flexors"],
+      "custom": true,
+      "desc": "Lie on your back with one knee bent and that foot on the floor. Sweep the other leg upward with the knee straight, then lower it under control. Repeat on that side before switching.",
+      "url": "https://www.facebook.com/reel/1653473763459903"
+    },
+    {
+      "id": "cflex-block-assisted-front-split",
+      "n": "Yoga block-assisted front split",
+      "bp": "upper legs",
+      "eq": "body weight",
+      "tg": "hamstring",
+      "primaries": ["hamstring", "hip-flexors"],
+      "custom": true,
+      "desc": "Start in a kneeling lunge with one hand on each yoga block. Slide the front heel forward and ease down to a comfortable front split, using the blocks to support your hands. Hold, come out with control, and switch sides.",
+      "url": "https://www.facebook.com/reel/1653473763459903"
     }
   ]
 }
