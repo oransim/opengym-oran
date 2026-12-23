@@ -40,6 +40,12 @@ export function deleteRoutine(s, id) {
     const next = ids.filter(rid => rid !== id)
     if (next.length) s.week[d] = next; else delete s.week[d]
   })
+  Object.keys(s.dayPlanSkip || {}).forEach(iso => {
+    const ids = Array.isArray(s.dayPlanSkip[iso]) ? s.dayPlanSkip[iso] : []
+    if (!ids.includes(id)) return
+    const next = ids.filter(rid => rid !== id)
+    if (next.length) s.dayPlanSkip[iso] = next; else delete s.dayPlanSkip[iso]
+  })
   const dropped = {}
   Object.keys(s.dayPlan || {}).forEach(iso => {
     if (s.dayPlan[iso] === id) { dropped[iso] = id; delete s.dayPlan[iso] }
@@ -65,9 +71,18 @@ export function routineSnapshot(S, id) {
   })
   const dayPlan = {}
   Object.keys(S.dayPlan || {}).forEach(iso => { if (S.dayPlan[iso] === id) dayPlan[iso] = id })
-  const seqAt = Array.isArray(S.rotation?.sequence) ? S.rotation.sequence.indexOf(id) : -1
+  const dayPlanSkip = {}
+  Object.keys(S.dayPlanSkip || {}).forEach(iso => {
+    const at = (Array.isArray(S.dayPlanSkip[iso]) ? S.dayPlanSkip[iso] : []).indexOf(id)
+    if (at >= 0) dayPlanSkip[iso] = at
+  })
   const queueAt = Array.isArray(S.queue?.ids) ? S.queue.ids.indexOf(id) : -1
-  return { routine: structuredClone(S.routines[index]), index, week, dayPlan, ...(S.monthly?.[id] ? { monthly: structuredClone(S.monthly[id]) } : {}), seqAt, queueAt }
+  return {
+    routine: structuredClone(S.routines[index]), index, week, dayPlan,
+    ...(Object.keys(dayPlanSkip).length ? { dayPlanSkip } : {}),
+    ...(S.monthly?.[id] ? { monthly: structuredClone(S.monthly[id]) } : {}),
+    queueAt,
+  }
 }
 
 const putBack = (list, at, id) => {
@@ -94,11 +109,16 @@ export function restoreRoutine(s, snap) {
   })
   if (Object.keys(snap.dayPlan).length) s.dayPlan = s.dayPlan || {}
   Object.keys(snap.dayPlan).forEach(iso => { if (s.dayPlan[iso] == null) s.dayPlan[iso] = id })
-  if (snap.monthly && !s.monthly?.[id]) { s.monthly ||= {}; s.monthly[id] = structuredClone(snap.monthly) }
-  if (snap.seqAt >= 0 && Array.isArray(s.rotation?.sequence)) {
-    s.rotation = { ...s.rotation, sequence: putBack(s.rotation.sequence, snap.seqAt, id) }
+  if (snap.dayPlanSkip) {
+    s.dayPlanSkip = s.dayPlanSkip || {}
+    Object.entries(snap.dayPlanSkip).forEach(([iso, at]) => {
+      s.dayPlanSkip[iso] = putBack(Array.isArray(s.dayPlanSkip[iso]) ? s.dayPlanSkip[iso] : [], at, id)
+    })
   }
-  if (snap.queueAt >= 0 && Array.isArray(s.queue?.ids)) s.queue = { ...s.queue, ids: putBack(s.queue.ids, snap.queueAt, id) }
+  if (snap.monthly && !s.monthly?.[id]) { s.monthly ||= {}; s.monthly[id] = structuredClone(snap.monthly) }
+  if (snap.queueAt >= 0 && Array.isArray(s.queue?.ids)) {
+    s.queue = { ...s.queue, ids: putBack(s.queue.ids, snap.queueAt, id) }
+  }
   return true
 }
 

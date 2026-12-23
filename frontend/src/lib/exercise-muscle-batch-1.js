@@ -3,8 +3,8 @@ import olympic from './exercise-muscle-olympic.json' with { type: 'json' }
 import { MACHINE_BATCH_2 } from './exercise-muscle-batch-2.js'
 
 /**
- * ExRx-informed metadata for the first compound-lift batch. The raw generated catalogue remains
- * untouched; exercises.js applies this layer to the runtime index.
+ * ExRx-informed metadata for the first compound-lift batch. Consumed by
+ * scripts/catalogue/import-legacy.mjs when importing catalogue definitions.
  */
 export const COMPOUND_LIFT_BATCH_1 = Object.freeze(batch)
 export const OLYMPIC_LIFT_METADATA = Object.freeze(olympic)

@@ -4,7 +4,7 @@ import { useUI } from './store/useUI.js'
 import { EXDB, EXIDX, BODYPARTS, isCardio, isBodyweightEq, allExercises, equipmentOf, byCategory, smOf, searchExercises, similarExercises, exOr, isAssisted, betterWeight, beatsWeight, isCustomEx } from './lib/exercises.js'
 import { activeProfile, exAvailable, ALL_EQUIPMENT, newProfile, profileEquipment, ACC_V } from './lib/equipment.js'
 import { fmtDate, fmtDateRange, fmtNum, fmtPlate, exerciseNameText, fmtVol, fmtDur, durPart, todayISO, isoOf, uid, exCount, routineCount, setsWorkCount, DAYN, DAYS, weekOrder, weekStartOf, weekDayOffset, MONTHS_LONG, ACCENTS } from './lib/format.js'
-import { lastEntryFor, bestWeightFor, bestWeightForEntry, buildSets, effectiveRoutineIds, workoutDay, workoutVolume, sessionVolume, countsWarmups, setsDone, setsDoneActive, setUnitsTotal, lastBW, sessionSections, setLabel, defaultConfig, pickedExerciseConfig, freestyleConfig, cleanupSg, modeOf, effortOf, EFFORT, capEffort, stepEffort, isBw, isPerSide, sideReps, workSetsDone, applyIntensifierPlan, MAX_PLANNED_WARMUPS, NOTE_MAX } from './lib/history.js'
+import { lastEntryFor, bestWeightFor, bestWeightForEntry, buildSets, effectiveRoutineIds, workoutDay, workoutVolume, sessionVolume, countsWarmups, setsDone, setsDoneActive, setUnitsTotal, lastBW, sessionSections, setLabel, setsRepsOf, defaultConfig, pickedExerciseConfig, freestyleConfig, cleanupSg, modeOf, effortOf, EFFORT, capEffort, stepEffort, isBw, isPerSide, sideReps, workSetsDone, applyIntensifierPlan, MAX_PLANNED_WARMUPS, NOTE_MAX } from './lib/history.js'
 import { usesBar, hasBarOverride, isNoBar, barTypeWeight, ownBarDefault, barPicks, withBarDefault, withStandardBars, defaultBarWeight, BAR_TYPES } from './lib/bar.js'
 import { PLATE_SIZES, pairsOf, ownsPlates, withPlatePairs, withStandardPlates, withLoadKind, loadKindFor, baseWeightFor, dropGrid } from './lib/plates.js'
 import { toScale, rirOf, EFFORT_PRESETS, effortColor } from './lib/effort.js'
@@ -51,7 +51,6 @@ import { MOBILE, shareExport, shareExportBlob, printHtml } from './lib/mobile.js
 import { speedUnitOf, toSpeed, fromSpeed } from './lib/speed.js'
 import { clampIncline, inclineFits, INCLINE_MAX, INCLINE_STEP } from './lib/incline.js'
 import { buildCompletedWorkout, sessionEnd } from './lib/finish-workout.js'
-import { refillAfter } from './lib/rotation.js'
 import { isWarmupRow, hasCompletedWork } from './lib/workout-model.js'
 import { ownExerciseRest } from './lib/supersetFlow.js'
 import { saveSessionAsRoutine, routineAdditions, addToRoutine } from './lib/session-routines.js'
@@ -1423,7 +1422,7 @@ function CustomExForm({ existing, prefill, onDone, close }) {
 }
 export const customExSheet = (existing, onDone, prefill) => ui().openSheet(close => <CustomExForm existing={existing} prefill={prefill} onDone={onDone} close={close} />)
 
-export function deleteCustomEx(ex, afterDelete) {
+function deleteCustomEx(ex, afterDelete) {
   if (S().active?.entries.some(e => e.id === ex.id)) { toast(t('Finish your current workout first')); return }
   confirmSheet({
     title: t('Delete “{0}”?', ex.n),
@@ -1681,7 +1680,7 @@ function commitActiveSwap(index, ex, cfg) {
 }
 
 /** A logged superset member being swapped: the replacement stays in the group or goes after it. */
-export function swapGroupSheet(choose) {
+function swapGroupSheet(choose) {
   ui().openSheet(close => <>
     <h3>{t('Swap exercise?')}</h3>
     <div className="muted small" style={{ marginBottom: 12 }}>
@@ -2612,7 +2611,7 @@ function ScheduleDays({ routineId, exId, config, initialDay, initialIso, close }
     </div>
     {repeat && <div className="item" {...tappable(editTarget)}>
       <span className="lrow-i"><Icon name="pencil" /></span><div className="grow"><div className="tt">{t('Exercise target')}</div>
-        <div className="ss">{target?.sets || 1} × {target?.mode === 'time' ? `${target?.sec || 45}s` : target?.reps || target?.min || 10}</div></div>
+        <div className="ss">{setsRepsOf({ id, ...target })}</div></div>
       <Icon name="chevronRight" className="chev" />
     </div>}
     {frequency === 'weekly' ? <div className="chips plan-weekday-chips" style={{ margin: '14px 0' }}>
@@ -2638,7 +2637,6 @@ function ScheduleDays({ routineId, exId, config, initialDay, initialIso, close }
     {repeat && routineId && <><div style={{ height: 8 }} /><Button variant="ghost" icon="trash" onClick={remove}>{t('Delete repeat')}</Button></>}
   </>
 }
-export const repeatDaysSheet = id => ui().openSheet(close => <ScheduleDays routineId={id} close={close} />)
 export const scheduleDaysSheet = id => ui().openSheet(close => <ScheduleDays routineId={id} close={close} />)
 
 function ScheduleSaved({ kind, initialDay, initialIso, close }) {
@@ -2779,7 +2777,7 @@ function RoutinePreview({ routineId, iso, close }) {
     <Button variant="primary" icon="play" onClick={start}>{st.active ? t('Resume') : t('Start')}</Button>
   </>
 }
-export const routinePreviewSheet = (routineId, iso) => ui().openSheet(close => <RoutinePreview routineId={routineId} iso={iso} close={close} />)
+const routinePreviewSheet = (routineId, iso) => ui().openSheet(close => <RoutinePreview routineId={routineId} iso={iso} close={close} />)
 
 function DayOverride({ iso, close }) {
   const st = useStore(s => s.S)
@@ -3471,7 +3469,7 @@ export function beginWorkout(routineIds, bw, { id = null, start = null } = {}) {
 // "Repeat today" (#58): a saved workout's exercises as a new freestyle session dated today, each
 // seeded from what that workout logged (lib/session-repeat.js). The weigh-in asks first, the
 // way starting any workout does.
-export function repeatWorkout(w, close) {
+function repeatWorkout(w, close) {
   const st = S()
   if (st.active) { toast(t('Finish the current workout first.')); return }
   const { entries, skipped } = repeatSessionEntries(st, w)
@@ -4119,9 +4117,6 @@ function doFinishWorkout() {
       s.workouts.push(w)
     }
     s.active = null
-    // A rotation pass this app manages starts its next pass the moment the last session lands
-    // (lib/rotation.js). A planner's queue is left alone: it completes and waits for its writer.
-    refillAfter(s, w)
   })
   useStore.getState().autoBackupNow()
   useUI.getState().stopRest()

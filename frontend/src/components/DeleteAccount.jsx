@@ -4,7 +4,7 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { api } from '../lib/api.js'
-import { passwordError, ProveOwner } from './PasswordAuth.jsx'
+import { passwordError, ProveOwner } from './SimpleAuth.jsx'
 import { Row, Button } from './ui.jsx'
 
 const errStyle = { color: 'var(--red)', marginTop: 10 }

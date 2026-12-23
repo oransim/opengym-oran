@@ -25,6 +25,19 @@ test('a date skip omits only that routine from reminder planning', () => {
   assert.equal(effectiveRoutineId(S, '2026-09-14'), 'r1');
 });
 
+test('monthly rules drive reminders and nudges while standalone exercise repeats stay out', () => {
+  const rep = { id: 'rep', name: 'Stretch', kind: 'exercise-repeat', ex: [{ id: '0025' }] };
+  const S = {
+    ...base,
+    routines: [...routines, rep],
+    week: { 1: ['rep'] },
+    monthly: { r3: { type: 'date', day: 15 } },
+  };
+  assert.equal(effectiveRoutineId(S, '2026-09-07'), null);
+  assert.equal(effectiveRoutineId(S, '2026-09-15'), 'r3');
+  assert.equal(effectiveRoutineId({ ...S, dayPlanSkip: { '2026-09-15': ['r3'] } }, '2026-09-15'), null);
+});
+
 test('archived personal rotation does not drive reminders; an external queue still does', () => {
   const S = { ...base, week: { 1: 'r2' }, rotation: { id: 'rot', sequence: ['r1'] },
     queue: { ids: ['r1'], since: 1000, startsOn: '2026-09-07', rotationId: 'rot' } };

@@ -7,7 +7,8 @@ const state = () => ({
   routines: [{ id: 'a', name: 'Push', exercises: [{ id: 'x1', sets: 3 }] }, { id: 'b', name: 'Pull' }, { id: 'c', name: 'Legs' }],
   week: { 1: ['a', 'c'], 3: 'b', 5: ['c', 'a'] },
   dayPlan: { '2026-10-20': 'a', '2026-10-21': 'b' },
-  rotation: { sequence: ['c', 'a', 'b'], at: 1 },
+  dayPlanSkip: { '2026-10-27': ['c', 'a'] },
+  monthly: { a: { type: 'date', day: 15 } },
   queue: { ids: ['b', 'a'] },
 })
 
@@ -19,7 +20,8 @@ describe('routineSnapshot', () => {
       index: 0,
       week: { 1: 0, 5: 1 },
       dayPlan: { '2026-10-20': 'a' },
-      seqAt: 1,
+      dayPlanSkip: { '2026-10-27': 1 },
+      monthly: { type: 'date', day: 15 },
       queueAt: 1,
     })
   })
@@ -29,9 +31,9 @@ describe('routineSnapshot', () => {
     S.routines[0].exercises[0].sets = 9
     expect(snap.routine.exercises[0].sets).toBe(3)
   })
-  it('reads a weekday holding a single id and state without rotation or queue', () => {
+  it('reads a weekday holding a single id and state without queue', () => {
     const snap = routineSnapshot({ routines: [{ id: 'b' }], week: { 3: 'b' } }, 'b')
-    expect(snap).toMatchObject({ index: 0, week: { 3: 0 }, dayPlan: {}, seqAt: -1, queueAt: -1 })
+    expect(snap).toMatchObject({ index: 0, week: { 3: 0 }, dayPlan: {}, queueAt: -1 })
   })
   it('is null for a routine that is not there', () => {
     expect(routineSnapshot(state(), 'zzz')).toBeNull()
@@ -45,8 +47,9 @@ describe('restoreRoutine', () => {
     const before = structuredClone(S)
     const snap = routineSnapshot(S, 'a')
     deleteRoutine(S, 'a')
-    // deleteRoutine leaves the loop and queue alone; a save in between may have dropped them.
-    S.rotation.sequence = S.rotation.sequence.filter(id => id !== 'a')
+    expect(S.dayPlanSkip).toEqual({ '2026-10-27': ['c'] })
+    expect(S.monthly).toEqual({})
+    // deleteRoutine leaves the queue alone; a save in between may have dropped it.
     S.queue.ids = S.queue.ids.filter(id => id !== 'a')
     expect(restoreRoutine(S, snap)).toBe(true)
     expect(S).toEqual(before)
@@ -85,9 +88,7 @@ describe('restoreRoutine', () => {
     const S = state()
     const snap = routineSnapshot(S, 'a')
     deleteRoutine(S, 'a')
-    expect(S.rotation.sequence).toEqual(['c', 'a', 'b']) // untouched by the delete
     restoreRoutine(S, snap)
-    expect(S.rotation.sequence).toEqual(['c', 'a', 'b'])
     expect(S.queue.ids).toEqual(['b', 'a'])
   })
 
@@ -110,6 +111,7 @@ describe('restoreRoutine', () => {
     expect(restoreRoutine(S, snap)).toBe(true)
     expect(S.week).toEqual({ 1: ['a'], 5: ['a'] })
     expect(S.dayPlan).toEqual({ '2026-10-20': 'a' })
-    expect(S.rotation).toBeUndefined()
+    expect(S.dayPlanSkip).toEqual({ '2026-10-27': ['a'] })
+    expect(S.monthly).toEqual({ a: { type: 'date', day: 15 } })
   })
 })

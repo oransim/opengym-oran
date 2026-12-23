@@ -9,7 +9,6 @@ import { guestAllowed } from '../lib/guest.js'
 import { stateJson } from '../lib/state-json.js'
 import { MOBILE, initReminderSync, nativeLoad, nativeSave, onAppActive, readJsonFile, syncReminder, writeAutoBackup, writeJsonFile } from '../lib/mobile.js'
 import { initHealthSync, syncHealth, readHealth } from '../lib/health-sync.js'
-import { refillIfComplete } from '../lib/rotation.js'
 import { liftLegacy } from '../lib/sync-legacy.js'
 import { mergeStates, localExtras, stampChange, highestStamp, stampRestore, stampReplace, inUnitOf, keepReset, resetIdsOf, mergeResetIds, entryKey } from '../lib/sync-merge.js'
 import { convertStateUnit } from '../lib/units.js'
@@ -729,10 +728,6 @@ export const useStore = create((set, get) => {
     if (legacy) clearLegacy()
     const merged = Object.assign(clone(DEF), mergeStates(local, remote))
     merged.active = carryActive(local, merged)
-    // A pass of this app's rotation that the merge left complete (each copy finished a session of
-    // it, or one copy's refill lost to the other's older queue) starts its next pass here, as the
-    // finish that completed it would have (lib/rotation.js).
-    if (refillIfComplete(merged)) merged.edited = { ...(merged.edited || {}), queue: Math.max(Date.now(), highestStamp(merged) + 1) }
     persist(merged, false)
     if (rev == null) dropSync()
     else writeSync(rev, ts, remote?._wid)
@@ -1911,7 +1906,7 @@ export const useStore = create((set, get) => {
     },
 
     // Settings → "Delete my account": the server removes the profile and everything of it
-    // assertion or the current password, from ProveOwner in components/PasswordAuth.jsx), then
+    // (confirmed with the current password, from ProveOwner in components/SimpleAuth.jsx), then
     // this device ends where a sign-out leaves it, and a phone goes back to local-only as a
     // disconnect does. Nothing is kept aside: there is no account left for kept changes or a
     // running workout to come back to. The request is not swallowed: refused (the name, the

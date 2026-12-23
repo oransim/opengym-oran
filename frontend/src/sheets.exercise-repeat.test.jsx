@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { DEF, useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
-import { scheduleItemSheet, repeatDaysSheet } from './sheets.jsx'
+import { scheduleItemSheet, scheduleDaysSheet } from './sheets.jsx'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let host, root, original
@@ -42,7 +42,7 @@ it('offers routine, class, and exercise as separate scheduling types', () => {
 })
 
 it('edits weekdays of one exercise rule without changing its sibling', () => {
-  repeatDaysSheet('e1')
+  scheduleDaysSheet('e1')
   renderTop()
   act(() => host.querySelector('button[aria-label="Wednesday"]').click())
   act(() => button('Save schedule').click())
@@ -54,7 +54,7 @@ it('edits weekdays of one exercise rule without changing its sibling', () => {
 })
 
 it('deletes only the selected exercise repeat', () => {
-  repeatDaysSheet('e1')
+  scheduleDaysSheet('e1')
   renderTop()
   act(() => button('Delete repeat').click())
   const S = useStore.getState().S

@@ -306,7 +306,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Instance configuration</span>
   </summary>
   <div class="ep-body">
-<p>The flags the login screen needs before anyone is signed in. Both reflect environment variables on the server (<code>INVITE_ONLY</code>, <code>ALLOW_GUEST</code>), and so does <code>password_login</code>, which is there only when <code>PASSWORD_LOGIN=1</code>, and <code>default_lang</code>, which is there only when <code>DEFAULT_LANG</code> is set.</p>
+<p>The flags the login screen needs before anyone is signed in. <code>invite_only</code> and <code>allow_guest</code> reflect environment variables on the server (<code>INVITE_ONLY</code>, <code>ALLOW_GUEST</code>), <code>email_reset</code> indicates whether SMTP password recovery is configured, and <code>default_lang</code> is present only when <code>DEFAULT_LANG</code> is set.</p>
 <p><code>media</code> is there unless the instance runs with <code>MEDIA_UPLOADS=0</code>, for everybody: the caps are not a secret, and its absence is how the app knows this server does not store photos and videos at all.</p>
 <p>A caller with a valid session also gets a <code>coach</code> key: the block when the instance has the AI Coach switched on <b>and</b> a provider connected, and <code>null</code> when it has not. A caller with no session gets no key at all. The block names the provider this instance talks to, which is the same fact <code>GET /api/coach/disclosure</code> will not hand out unauthenticated.</p>
 <p>The key is always present for a session, <code>null</code> included, so a client that caches this answer can tell &quot;no Coach on this instance&quot; from &quot;you were not signed in when you asked&quot; and knows whether asking again would change it.</p>
@@ -317,7 +317,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <div class="ptab">
   <div class="prow rrow">
     <span class="r-code s2">200</span>
-    <span class="p-desc">Instance flags, plus the Coach block for a signed-in caller.<span class="r-sig">{ invite_only: boolean, allow_guest: boolean, coach: object | null, password_login: always true, default_lang: string, media: <a href="#schema-MediaConfig">MediaConfig</a> }</span></span>
+    <span class="p-desc">Instance flags, plus the Coach block for a signed-in caller.<span class="r-sig">{ invite_only: boolean, allow_guest: boolean, coach: object | null, password_login: always true, simple_login: always true, email_reset: boolean, default_lang: string, media: <a href="#schema-MediaConfig">MediaConfig</a> }</span></span>
   </div>
     </div>
   </div>
@@ -545,7 +545,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Request an email password-reset link</span>
   </summary>
   <div class="ep-body">
-<p>Requires PASSWORD_LOGIN. Sends a 256-bit random, single-use link to the account's recovery email. The hash is persisted only after SMTP accepts delivery. Links expire after 30 minutes. Does not change current access. Unknown addresses receive the same queue acknowledgement without mail. Delivery rejection after queuing does not change that public response; it is reported to the server operator without recipient or token details. Requires same-origin CSRF checks; rate-limited by address and email.</p>
+<p>Sends a 256-bit random, single-use link to the account's recovery email. The hash is persisted only after SMTP accepts delivery. Links expire after 30 minutes. Does not change current access. Unknown addresses receive the same queue acknowledgement without mail. Delivery rejection after queuing does not change that public response; it is reported to the server operator without recipient or token details. Requires same-origin CSRF checks; rate-limited by address and email.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 
 <p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
@@ -589,7 +589,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="ep-sum">Set a password using a single-use email link</span>
   </summary>
   <div class="ep-body">
-<p>Requires PASSWORD_LOGIN and same-origin CSRF checks. Expired, used, superseded or invalidated tokens are rejected. Success ends existing account sessions and returns ok without signing the browser in. Training data and the profile ID are unchanged.</p>
+<p>Requires same-origin CSRF checks. Expired, used, superseded or invalidated tokens are rejected. Success ends existing account sessions and returns ok without signing the browser in. Training data and the profile ID are unchanged.</p>
     <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
 
 <p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
@@ -723,7 +723,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">email<em class="p-req" title="required">required</em></span>
     <span class="p-type">string <span class="p-hint">(&le; 254 chars)</span></span>
-    <span class="p-desc">Optional sign-in e-mail.</span>
+    <span class="p-desc">Recovery and sign-in e-mail.</span>
   </div>
 </div>
 <pre><code>{
@@ -3686,12 +3686,12 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">password</span>
     <span class="p-type">boolean</span>
-    <span class="p-desc">PASSWORD_LOGIN instances only. The profile has a password.</span>
+    <span class="p-desc">Whether the profile currently has a password set.</span>
   </div>
   <div class="prow">
     <span class="p-name">email</span>
     <span class="p-type">string | null</span>
-    <span class="p-desc">PASSWORD_LOGIN instances only. The e-mail the profile signs in with, if any.</span>
+    <span class="p-desc">The recovery and sign-in e-mail of the profile, if any.</span>
   </div>
 </div>
   </div>
@@ -3797,22 +3797,17 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow">
     <span class="p-name">user.password</span>
     <span class="p-type">boolean</span>
-    <span class="p-desc">PASSWORD_LOGIN instances only.</span>
+    <span class="p-desc">Whether the profile currently has a password set.</span>
   </div>
   <div class="prow">
     <span class="p-name">user.email</span>
     <span class="p-type">string | null</span>
-    <span class="p-desc">PASSWORD_LOGIN instances only. The sign-in e-mail, if any.</span>
+    <span class="p-desc">The recovery and sign-in e-mail, if any.</span>
   </div>
   <div class="prow">
     <span class="p-name">user.resetUntil</span>
     <span class="p-type">number | null</span>
-    <span class="p-desc">PASSWORD_LOGIN instances only. Expiry (ms) of an unused reset code.</span>
-  </div>
-  <div class="prow">
-    <span class="p-name">user.recoveryUntil</span>
-    <span class="p-type">number | null</span>
-    <span class="p-desc">Expiry (ms) of an unused recovery code (POST /api/admin/user/recovery, recover.js).</span>
+    <span class="p-desc">Expiry (ms) of an unused admin reset code.</span>
   </div>
   <div class="prow">
     <span class="p-name">unit</span>

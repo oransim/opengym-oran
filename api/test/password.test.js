@@ -41,18 +41,18 @@ test('no stored hash, or a malformed one, never verifies — and still does the 
 });
 
 test('new passwords need six characters and reject obvious long passwords', () => {
-  assert.equal(passwordProblem('short', 'Ana'), 'too-short');
+  assert.equal(passwordProblem('short'), 'too-short');
   assert.equal(passwordProblem('abc123'), null);
   assert.equal(passwordProblem('123456'), null);
-  assert.equal(passwordProblem(12345678901, 'Ana'), 'too-short', 'not a string');
-  assert.equal(passwordProblem('x'.repeat(257) + 'yz', 'Ana'), 'too-long');
-  assert.equal(passwordProblem('correct horse battery staple '.repeat(9).slice(0, 256), 'Ana'), null, '256 characters are fine');
-  for (const pw of ['abc12', 'aaaaa', '日本語です']) assert.equal(passwordProblem(pw, 'Ana'), 'too-short', pw);
+  assert.equal(passwordProblem(12345678901), 'too-short', 'not a string');
+  assert.equal(passwordProblem('x'.repeat(257) + 'yz'), 'too-long');
+  assert.equal(passwordProblem('correct horse battery staple '.repeat(9).slice(0, 256)), null, '256 characters are fine');
+  for (const pw of ['abc12', 'aaaaa', '日本語です']) assert.equal(passwordProblem(pw), 'too-short', pw);
   for (const pw of ['passwordpassword', '123456789012345', 'qwertyuiopasdfgh', 'aaaaaaaaaaaaaaa', 'passwordpasswordpassword']) {
-    assert.equal(passwordProblem(pw, 'Ana'), 'too-common', pw);
+    assert.equal(passwordProblem(pw), 'too-common', pw);
   }
   for (const pw of ['ana.2024.2024.xx', 'correct horse battery', 'Ana likes deadlifts']) {
-    assert.equal(passwordProblem(pw, 'Ana'), null, pw);
+    assert.equal(passwordProblem(pw), null, pw);
   }
 });
 

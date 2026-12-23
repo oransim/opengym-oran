@@ -2,20 +2,70 @@ import { useEffect, useState } from 'react'
 import { useStore, hasData } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { api, passwordLogin, passwordRegister, passwordResetRedeem } from '../lib/api.js'
+import { guestAllowed } from '../lib/guest.js'
 import { t } from '../lib/i18n.js'
 import { askAddDeviceData } from '../sheets.jsx'
 import { Button, Row } from './ui.jsx'
-import { MIN_PASSWORD, looksLikeEmail, passwordError } from './PasswordAuth.jsx'
+
+export const MIN_PASSWORD = 6
+const foldEmail = s => String(s || '').normalize('NFKC').trim().toLowerCase()
+const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]{1,64}@(?=.{1,253}$)[^\s@<>()[\]\\,;:"._-][^\s@<>()[\]\\,;:"]*\.[^\s@<>()[\]\\,;:".]{2,}$/u
+export const looksLikeEmail = s => {
+  const e = foldEmail(s)
+  return !!e && [...e].length <= 254 && EMAIL_RE.test(e) && !e.includes('..')
+}
+export function passwordError(e) {
+  const code = e?.data?.code
+  if (e?.status === 429 || code === 'locked') return t('Too many attempts. Try again later.')
+  switch (code) {
+    case 'bad-credentials': return t('Wrong name, e-mail or password.')
+    case 'too-short': return t('Use at least {0} characters.', MIN_PASSWORD)
+    case 'too-common': return t('That password is too easy to guess. Try a longer one, or a few random words strung together.')
+    case 'too-long': return t('That password is too long.')
+    case 'name-taken': return t('Another profile already signs in with this name.')
+    case 'email-invalid': return t('That is not an e-mail address.')
+    case 'email-taken': return t('Another profile already uses this e-mail address.')
+    case 'invite': return t('That invite code is not valid.')
+    case 'current-required': case 'current-wrong': return t('Your current password is not right.')
+    case 'reset-invalid': return t('That reset link is wrong or has expired.')
+    case 'disabled': return t('This account has been disabled.')
+    case 'busy': return t('The server is busy. Try again in a moment.')
+  }
+  return e?.message || t('Sign-in failed')
+}
+export function ProveOwner({ onProof, explain = passwordError, danger = false, submitText }) {
+  const name = useStore(s => s.user?.name) || ''
+  const [pw, setPw] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+  const submit = async ev => {
+    ev.preventDefault()
+    if (busy) return
+    if (!pw) { setErr(t('Enter your password.')); return }
+    setBusy(true); setErr(null)
+    try { await onProof({ current: pw }) }
+    catch (e) { setErr(explain(e)) }
+    finally { setBusy(false) }
+  }
+  return <form onSubmit={submit} noValidate>
+    <input type="text" name="username" autoComplete="username" value={name} readOnly hidden />
+    <input className="input" type="password" name="current-password" autoComplete="current-password" placeholder={t('Current password')}
+      value={pw} onChange={e => setPw(e.target.value)} />
+    <div style={{ height: 10 }} />
+    <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={busy}>{submitText || t('Continue')}</Button>
+    {err && <div className="small" role="alert" style={{ color: 'var(--red)', marginTop: 10 }}>{err}</div>}
+  </form>
+}
 
 const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) })
 const explain = e => e?.data?.code === 'reset-invalid' ? t('This link has expired or has already been used. Request a new link.') : passwordError(e)
 const enough = pw => [...pw.normalize('NFKC')].length >= MIN_PASSWORD
-function Field({ label, name, type = 'text', value, onChange, autoComplete }) {
+function Field({ label, name, type = 'text', value, onChange, autoComplete, maxLength = 256 }) {
   return <label style={{ display: 'grid', gap: 6, marginBottom: 14, textAlign: 'start', fontWeight: 500 }}>
     <span className="small">{t(label)}</span>
     <input className="input" name={name} type={type} aria-label={t(label)} autoComplete={autoComplete} value={value}
       style={{ width: '100%', minHeight: 46, padding: '11px 12px', border: '1px solid var(--sep)', borderRadius: 10, background: 'var(--bg)', color: 'var(--label)', fontSize: 16 }}
-      autoCapitalize="none" spellCheck={false} maxLength={name === 'username' ? 40 : 256} onChange={e => onChange(e.target.value)} />
+      autoCapitalize="none" spellCheck={false} maxLength={maxLength} onChange={e => onChange(e.target.value)} />
   </label>
 }
 function Alert({ children }) { return children ? <div role="alert" className="small" style={{ color: 'var(--red)', marginBottom: 14 }}>{children}</div> : null }
@@ -28,10 +78,13 @@ export function SimpleLogin({ resetPage = false, resetToken = '', initialMode = 
   const [code, setCode] = useState('')
   const [password, setPassword] = useState(''), [again, setAgain] = useState(''), [invite, setInvite] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('')
+  const canEmailReset = config?.email_reset !== false
+  const canGuest = !compact && guestAllowed(config)
   const change = next => { setMode(next); setError(''); setNotice(''); setPassword(''); setAgain('') }
   const submit = async ev => {
     ev.preventDefault(); if (busy) return
-    const bad = (mode === 'signin' || mode === 'register' || mode === 'code') && !name.trim() ? t('Enter your username.')
+    const bad = mode === 'register' && !name.trim() ? t('Enter your username.')
+      : (mode === 'signin' || mode === 'code') && !name.trim() ? t('Enter your name or e-mail.')
       : (mode === 'forgot' || mode === 'register') && !looksLikeEmail(email) ? t('Enter a valid recovery email.')
       : mode === 'signin' && !password ? t('Enter your password.')
       : mode === 'code' && !code.trim() ? t('Enter the reset code.')
@@ -81,23 +134,27 @@ export function SimpleLogin({ resetPage = false, resetToken = '', initialMode = 
     <div className="card" style={{ padding: 22 }}>
       {notice && <p role="status" className="small" style={{ color: 'var(--acc)', marginTop: 0, lineHeight: 1.6 }}>{notice}</p>}
       <form onSubmit={submit} noValidate>
-        {(mode === 'signin' || mode === 'register' || mode === 'code') && <Field label="Username" name="username" autoComplete="username" value={name} onChange={setName} />}
-        {(mode === 'forgot' || mode === 'register') && <Field label="Recovery email" name="email" type="email" autoComplete="email" value={email} onChange={setEmail} />}
-        {mode === 'code' && <Field label="Reset code" name="reset-code" autoComplete="one-time-code" value={code} onChange={setCode} />}
+        {(mode === 'signin' || mode === 'register' || mode === 'code') && (
+          <Field label={mode === 'register' ? 'Username' : 'Name or e-mail'} name="username" autoComplete="username"
+            maxLength={mode === 'register' ? 40 : 254} value={name} onChange={setName} />
+        )}
+        {(mode === 'forgot' || mode === 'register') && <Field label="Recovery email" name="email" type="email" autoComplete="email" maxLength={254} value={email} onChange={setEmail} />}
+        {mode === 'code' && <Field label="Reset code" name="reset-code" autoComplete="one-time-code" maxLength={64} value={code} onChange={setCode} />}
         {mode !== 'forgot' && <Field label={mode === 'reset' || mode === 'code' ? 'New password' : 'Password'} name="password" type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} value={password} onChange={setPassword} />}
         {(mode === 'register' || mode === 'reset' || mode === 'code') && <>
           <Field label="Confirm password" name="confirm-password" type="password" autoComplete="new-password" value={again} onChange={setAgain} />
           <p className="small dim">{t('Use at least {0} characters.', MIN_PASSWORD)}</p>
         </>}
-        {mode === 'register' && config?.invite_only && <Field label="Invite code" name="invite-code" value={invite} onChange={setInvite} />}
+        {mode === 'register' && config?.invite_only && <Field label="Invite code" name="invite-code" maxLength={64} value={invite} onChange={setInvite} />}
         <Alert>{error}</Alert>
         <Button type="submit" variant="primary" disabled={busy}>{busy ? t('Please wait…') : t(mode === 'forgot' ? 'Send reset link' : mode === 'reset' ? 'Save new password' : titles[mode])}</Button>
       </form>
       <div style={{ display: 'grid', gap: 6, marginTop: 12 }}>
-        {mode === 'signin' && <Button variant="ghost" onClick={() => change('forgot')}>{t('Forgot password?')}</Button>}
+        {mode === 'signin' && canEmailReset && <Button variant="ghost" onClick={() => change('forgot')}>{t('Forgot password?')}</Button>}
         {mode === 'signin' && <Button variant="ghost" onClick={() => change('code')}>{t('Have a reset code?')}</Button>}
         {mode === 'signin' && <Button variant="ghost" onClick={() => change('register')}>{t('Create account')}</Button>}
-        {mode === 'reset' && <Button variant="ghost" onClick={() => change('forgot')}>{t('Request a new link')}</Button>}
+        {mode === 'signin' && canGuest && <Button variant="ghost" onClick={() => useStore.getState().setGuest(true)}>{t('Continue without account')}</Button>}
+        {mode === 'reset' && canEmailReset && <Button variant="ghost" onClick={() => change('forgot')}>{t('Request a new link')}</Button>}
         {mode !== 'signin' && <Button variant="ghost" onClick={() => change('signin')}>{t('Back to sign in')}</Button>}
       </div>
     </div>
@@ -141,7 +198,7 @@ export function SimpleAccountForm({ kind, status, close, done }) {
     <form onSubmit={submit} noValidate>
       <input name="username" autoComplete="username" value={status.name} readOnly hidden />
       <Field label="Current password" name="current-password" type="password" autoComplete="current-password" value={current} onChange={setCurrent} />
-      <Field label={kind === 'email' ? 'Recovery email' : 'New password'} name={kind === 'email' ? 'email' : 'new-password'} type={kind === 'email' ? 'email' : 'password'} autoComplete={kind === 'email' ? 'email' : 'new-password'} value={value} onChange={setValue} />
+      <Field label={kind === 'email' ? 'Recovery email' : 'New password'} name={kind === 'email' ? 'email' : 'new-password'} type={kind === 'email' ? 'email' : 'password'} autoComplete={kind === 'email' ? 'email' : 'new-password'} maxLength={kind === 'email' ? 254 : 256} value={value} onChange={setValue} />
       {kind === 'password' && <Field label="Confirm password" name="confirm-password" type="password" autoComplete="new-password" value={again} onChange={setAgain} />}
       <Alert>{error}</Alert><Button type="submit" variant="primary" disabled={busy}>{t('Save')}</Button>
     </form>

@@ -4,12 +4,12 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEF, useStore } from '../store/useStore.js'
 import Plan from './Plan.jsx'
-import { startFlow, scheduleItemSheet, repeatDaysSheet } from '../sheets.jsx'
+import { startFlow, scheduleItemSheet, scheduleDaysSheet } from '../sheets.jsx'
 import { todayISO } from '../lib/format.js'
 
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('../sheets.jsx', () => ({
-  dayAssignSheet: vi.fn(), scheduleItemSheet: vi.fn(), repeatDaysSheet: vi.fn(),
+  dayAssignSheet: vi.fn(), scheduleItemSheet: vi.fn(), scheduleDaysSheet: vi.fn(),
   startFlow: vi.fn(), starterPlanSheet: vi.fn(), confirmSheet: vi.fn(), menuSheet: vi.fn(),
   planHasRoutines: () => true, exportPlanFile: vi.fn(), printWholePlan: vi.fn(), importPlanFile: vi.fn(),
 }))
@@ -56,7 +56,7 @@ it('offers scheduling and an independent editor for the repeat rule', () => {
   expect(scheduleItemSheet).toHaveBeenCalled()
   const rule = [...host.querySelectorAll('.plan-repeat-rule')].find(el => el.textContent.includes('Pancake stretch'))
   act(() => rule.querySelector('button').click())
-  expect(repeatDaysSheet).toHaveBeenCalledWith('repeat')
+  expect(scheduleDaysSheet).toHaveBeenCalledWith('repeat')
 })
 
 it('keeps an imported repeat with schedule off visible for later scheduling', () => {
@@ -66,7 +66,7 @@ it('keeps an imported repeat with schedule off visible for later scheduling', ()
   expect(rule).toBeTruthy()
   expect(rule.textContent).toContain('Not scheduled')
   act(() => rule.querySelector('button').click())
-  expect(repeatDaysSheet).toHaveBeenCalledWith('repeat')
+  expect(scheduleDaysSheet).toHaveBeenCalledWith('repeat')
 })
 
 it('marks the selected calendar date and follows it across weeks', () => {

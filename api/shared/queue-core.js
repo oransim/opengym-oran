@@ -15,7 +15,7 @@ export function readQueue(S, dayOf) {
 
 // A workout credits a session if its start is after the pass began, or an earlier-clock
 // workout is dated inside the pass and names that routine. Strict passes use only the clock.
-export const workoutCredited = (q, w, name) => (w.start ?? 0) >= q.since
+const workoutCredited = (q, w, name) => (w.start ?? 0) >= q.since
   || (q.strict !== true && String(w.d || '') >= q.startsOn && nameParts(w).includes(name));
 
 export const workoutCountsFor = (S, q, w, id) => routineIdsOf(w).includes(id)

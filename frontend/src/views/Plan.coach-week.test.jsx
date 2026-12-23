@@ -8,7 +8,7 @@ import Plan from './Plan.jsx'
 
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('../sheets.jsx', () => ({
-  dayAssignSheet: vi.fn(), scheduleItemSheet: vi.fn(), repeatDaysSheet: vi.fn(), scheduleDaysSheet: vi.fn(),
+  dayAssignSheet: vi.fn(), scheduleItemSheet: vi.fn(), scheduleDaysSheet: vi.fn(),
   startFlow: vi.fn(), starterPlanSheet: vi.fn(), confirmSheet: vi.fn(), menuSheet: vi.fn(),
   planHasRoutines: () => true, exportPlanFile: vi.fn(), printWholePlan: vi.fn(), importPlanFile: vi.fn(),
 }))

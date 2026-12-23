@@ -4,7 +4,6 @@ import { effectiveRoutineIds } from './history.js'
 import { exerciseRepeatsOn } from './exercise-repeat.js'
 
 export const skippedOn = (S, iso) => Array.isArray(S?.dayPlanSkip?.[iso]) ? S.dayPlanSkip[iso] : []
-export const isSkippedOn = (S, iso, id) => skippedOn(S, iso).includes(id)
 
 export function activeSkippedOn(S, iso) {
   const withoutSkip = { ...S, dayPlanSkip: { ...S.dayPlanSkip, [iso]: [] } }

@@ -90,9 +90,8 @@ function UserDetail({ id, viewerOwner, onChanged, close }) {
       .then(() => { toast(u.name + ' owns this instance now'); onChanged(); close() })
       .catch(e => toast(e.message)),
   })
-  // Password sign-in (#118): the server only sends `password` when the instance offers it. The
-  // code comes back once, is shown once, and is never stored anywhere but as a hash.
   const pwInstance = typeof u.password === 'boolean'
+  // Reset password generates a one-time code, shown once and stored only as a hash.
   const resetPassword = () => confirmSheet({
     title: 'Reset ' + u.name + '’s password?',
     message: 'You get a one-time code to hand them. Their current password stops working now and they are signed out everywhere. They set a new password with the code. It is shown once and is valid for 24 hours.',
@@ -328,7 +327,7 @@ export default function Admin() {
       <button className="iconbtn" onClick={() => { loadUsers(); loadInvites(); setTick(n => n + 1) }} aria-label="refresh">↻</button>
     </div>
     <div className="adm-intro">
-      Everything about running this instance: who uses it, how they get in, the AI Coach, and what has happened on it. Nothing here shows anyone's training data beyond counts.
+      Everything about running this instance: who uses it, how they get in, the AI Coach, and what has happened on it. Tapping a user shows their workout history and lets you export their data; uploaded photos and videos stay private.
     </div>
 
     {usersErr && <div className="card" role="alert" style={{ borderColor: 'var(--red)' }}>

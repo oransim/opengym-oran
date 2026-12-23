@@ -3,7 +3,7 @@ import { api } from '../lib/api.js'
 import { t } from '../lib/i18n.js'
 import { useUI } from '../store/useUI.js'
 import { Button } from './ui.jsx'
-import { passwordError } from './PasswordAuth.jsx'
+import { passwordError } from './SimpleAuth.jsx'
 
 export function PairMobileSheet({ close }) {
   const [password, setPassword] = useState('')

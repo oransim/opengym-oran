@@ -114,10 +114,10 @@ paths:
       operationId: getConfig
       summary: Instance configuration
       description: |
-        The flags the login screen needs before anyone is signed in. Both reflect
-        environment variables on the server (`INVITE_ONLY`, `ALLOW_GUEST`), and so does
-        `password_login`, which is there only when `PASSWORD_LOGIN=1`, and `default_lang`,
-        which is there only when `DEFAULT_LANG` is set.
+        The flags the login screen needs before anyone is signed in. `invite_only` and
+        `allow_guest` reflect environment variables on the server (`INVITE_ONLY`,
+        `ALLOW_GUEST`), `email_reset` indicates whether SMTP password recovery is
+        configured, and `default_lang` is present only when `DEFAULT_LANG` is set.
 
         `media` is there unless the instance runs with `MEDIA_UPLOADS=0`, for everybody: the
         caps are not a secret, and its absence is how the app knows this server does not
@@ -171,9 +171,14 @@ paths:
                   password_login:
                     type: boolean
                     const: true
-                    description: >-
-                      Present (and true) only when the instance runs with
-                      PASSWORD_LOGIN=1; the client then offers name-and-password
+                    description: Always true; accounts sign in with a password.
+                  simple_login:
+                    type: boolean
+                    const: true
+                    description: Always true; web login uses username/email and password.
+                  email_reset:
+                    type: boolean
+                    description: True when SMTP password-reset links are configured on the server.
                   default_lang:
                     type: string
                     example: pt-BR
@@ -401,7 +406,7 @@ paths:
       tags: [password]
       summary: Request an email password-reset link
       description: |
-        Requires PASSWORD_LOGIN. Sends a 256-bit random, single-use link to the
+        Sends a 256-bit random, single-use link to the
         account's recovery email. The hash is persisted only after SMTP accepts
         delivery. Links expire after 30 minutes. Does not change current access.
         Unknown addresses receive the same queue acknowledgement without mail.
@@ -429,7 +434,7 @@ paths:
       tags: [password]
       summary: Set a password using a single-use email link
       description: |
-        Requires PASSWORD_LOGIN and same-origin CSRF checks. Expired, used,
+        Requires same-origin CSRF checks. Expired, used,
         superseded or invalidated tokens are rejected. Success ends existing
         account sessions and returns ok without signing the browser in.
         Training data and the profile ID are unchanged.
@@ -442,7 +447,7 @@ paths:
               required: [token, password]
               properties:
                 token: { type: string, minLength: 43, maxLength: 43 }
-                password: { type: string, minLength: 15, maxLength: 256 }
+                password: { type: string, minLength: 6, maxLength: 256 }
       responses:
         '200': { description: Password changed; use normal username/password sign-in }
         '400': { description: Invalid link or password policy failure }
@@ -545,9 +550,9 @@ paths:
               required: [name, password, email]
               properties:
                 name: { type: string, maxLength: 40 }
-                password: { type: string, minLength: 15, maxLength: 256 }
+                password: { type: string, minLength: 6, maxLength: 256 }
                 code: { type: string, description: Invite code (INVITE_ONLY only). }
-                email: { type: string, maxLength: 254, description: Optional sign-in e-mail. }
+                email: { type: string, maxLength: 254, description: Recovery and sign-in e-mail. }
             example: { name: "Ada", password: "correct horse battery staple", code: "3F9C21A07B54D688" }
       responses:
         '200':
@@ -616,7 +621,7 @@ paths:
                 name: { type: string, description: The original field; an e-mail works here too. }
                 email: { type: string }
                 code: { type: string, example: "K7WQ-2MZP-4HXA" }
-                next: { type: string, minLength: 15, maxLength: 256 }
+                next: { type: string, minLength: 6, maxLength: 256 }
       responses:
         '200':
           description: Password set and signed in. The session cookie is set.
@@ -687,7 +692,7 @@ paths:
               type: object
               required: [next]
               properties:
-                next: { type: string, minLength: 15, maxLength: 256 }
+                next: { type: string, minLength: 6, maxLength: 256 }
                 current: { type: string }
       responses:
         '200':
@@ -1620,7 +1625,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/AdminUserRow' }
                   invite_only: { type: boolean }
-                  password_login: { type: boolean, description: Present (true) with PASSWORD_LOGIN=1. }
+                  password_login: { type: boolean, description: Always true; password sign-in is enabled. }
                   now:
                     type: number
                     description: Server time (ms), for rendering relative times.
@@ -3054,10 +3059,10 @@ components:
           description: Currently training, or null.
         password:
           type: boolean
-          description: PASSWORD_LOGIN instances only. The profile has a password.
+          description: Whether the profile currently has a password set.
         email:
           oneOf: [{ type: string }, { type: 'null' }]
-          description: PASSWORD_LOGIN instances only. The e-mail the profile signs in with, if any.
+          description: The recovery and sign-in e-mail of the profile, if any.
 
     Presence:
       type: object
@@ -3084,16 +3089,13 @@ components:
             owner: { type: boolean, description: The one admin who manages the others. }
             admin: { type: boolean }
             invitedBy: { oneOf: [{ type: string }, { type: 'null' }] }
-            password: { type: boolean, description: PASSWORD_LOGIN instances only. }
+            password: { type: boolean, description: Whether the profile currently has a password set. }
             email:
               oneOf: [{ type: string }, { type: 'null' }]
-              description: PASSWORD_LOGIN instances only. The sign-in e-mail, if any.
+              description: The recovery and sign-in e-mail, if any.
             resetUntil:
               oneOf: [{ type: number }, { type: 'null' }]
-              description: PASSWORD_LOGIN instances only. Expiry (ms) of an unused reset code.
-            recoveryUntil:
-              oneOf: [{ type: number }, { type: 'null' }]
-              description: Expiry (ms) of an unused recovery code (POST /api/admin/user/recovery, recover.js).
+              description: Expiry (ms) of an unused admin reset code.
         unit: { type: string, enum: [kg, lb] }
         lastSync: { oneOf: [{ type: number }, { type: 'null' }] }
         routines:

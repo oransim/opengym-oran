@@ -26,7 +26,10 @@
 // skips it. A pin on a past day is stale (the session floats again), and a pin on a done session
 // is fulfilled (`pinState === 'done'`) and reads as no override at all. Pins change which session
 // is NEXT, never what counts as DONE, so the tally a planner reads is untouched.
+import { monthlyIdsOn } from './shared/monthly-schedule.js';
 import { readQueue, completedIds, nextOn, pinStateFor } from './shared/queue-core.js';
+
+const isExerciseRepeat = r => r?.kind === 'exercise-repeat';
 // The calendar date of an instant where the USER is. The frontend's fallback for a missing
 // startsOn is the device's local date of the apply; the closest thing here is the zone the
 // reminder already fires by (S.reminder.tz), so the two copies name the same day. UTC when the
@@ -76,16 +79,16 @@ export function effectiveRoutineId(S, iso) {
   if (ov === 'rest') return null;
   const pin = pinState(S, ov);
   if (pin === 'open' && !skipped.has(ov)) return ov;
-  if (!pin && ov && S.routines?.some(r => r?.id === ov)) return skipped.has(ov) ? null : ov;
+  if (!pin && ov && S.routines?.some(r => r?.id === ov && !isExerciseRepeat(r))) return skipped.has(ov) ? null : ov;
   const q = queueNext(S, iso);
   if (q && !skipped.has(q)) return q;
   const wd = new Date(iso + 'T12:00:00').getDay();
   // The planner's weekday pointers stay hidden on a live queue day even when it has no session for
   // it (every remaining one pinned to another day): those sessions have their days.
   const live = queueLiveOn(S, iso);
-  const list = [].concat(S.week?.[wd] || []);
+  const list = [...new Set([...[].concat(S.week?.[wd] || []), ...monthlyIdsOn(S, iso)])];
   if (!list.length) return null;
-  const known = new Set((S.routines || []).map(r => r?.id));
+  const known = new Set((S.routines || []).filter(r => r && !isExerciseRepeat(r)).map(r => r.id));
   const queued = live ? new Set(S.queue.ids) : null;
   return list.find(id => known.has(id) && !skipped.has(id) && !(live && queued.has(id))) || null;
 }

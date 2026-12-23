@@ -110,7 +110,7 @@ export default function Home() {
       {/* A rotation's unpinned sessions have no weekday. The calendar shows dated work;
           QueueRow separately shows the order of a live pass. */}
       <WeekCalendar S={S} onDay={iso => dayOverrideSheet(iso)} />
-      {queue && <QueueRow S={S} today={todayISO()} onStart={onQueueStart} managed={false} />}
+      {queue && <QueueRow S={S} today={todayISO()} onStart={onQueueStart} />}
       {/* Once today's session is logged the row stops asking for it. The calendar already
           knew the day was done; this row did not, so a finished day kept showing the
           routine name behind a green Start tag and read as still outstanding (issue #4).

@@ -6,7 +6,7 @@ import { exerciseRepeatsOn, isExerciseRepeat, repeatDoneOn } from '../lib/exerci
 import { isVisitRoutine } from '../lib/visit-routine.js'
 import { deriveSessionName } from '../lib/session-merge.js'
 import { setsRepsOf } from '../lib/history.js'
-import { dayAssignSheet, repeatDaysSheet, scheduleDaysSheet, scheduleItemSheet, startFlow, starterPlanSheet } from '../sheets.jsx'
+import { dayAssignSheet, scheduleDaysSheet, scheduleItemSheet, startFlow, starterPlanSheet } from '../sheets.jsx'
 import { Button, Row, Section } from '../components/ui.jsx'
 import Icon from '../components/Icon.jsx'
 import MiniBodyMap from '../components/MiniBodyMap.jsx'
@@ -106,7 +106,7 @@ export default function PlanSchedule({ S, nav }) {
       return <div key={r.id} className={'item plan-repeat-rule' + (repeat ? ' is-exercise' : '')}>
         <span className="lrow-i"><Icon name={repeat ? 'dumbbell' : isVisitRoutine(r) ? 'stretch' : 'figureStrength'} /></span>
         <div className="grow"><div className="tt">{r.name}</div><div className="ss">{repeat ? `${setsRepsOf(r.ex[0])} · ` : ''}{daysOf(r.id).length ? daysOf(r.id).map(d => t(DAYS[d])).join(', ') : t('Not scheduled')}</div></div>
-        <button className="iconbtn" aria-label={t('Edit schedule for {0}', r.name)} onClick={() => repeat ? repeatDaysSheet(r.id) : scheduleDaysSheet(r.id)}><Icon name="pencil" /></button>
+        <button className="iconbtn" aria-label={t('Edit schedule for {0}', r.name)} onClick={() => scheduleDaysSheet(r.id)}><Icon name="pencil" /></button>
       </div>
     })}</div> : <div className="empty">{t('No weekly repeats yet.')}</div>}
 

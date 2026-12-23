@@ -2,12 +2,11 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import { SimpleLogin, SimpleAccountForm } from './SimpleAuth.jsx'
-import { ProveOwner } from './PasswordAuth.jsx'
+import { SimpleLogin, SimpleAccountForm, ProveOwner } from './SimpleAuth.jsx'
 import { signInAgain } from './ServerSync.jsx'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
-const m = vi.hoisted(() => ({ calls: [], sheets: [], user: null, fail: null, config: { simple_login: true, password_login: true, email_reset: true } }))
+const m = vi.hoisted(() => ({ calls: [], sheets: [], user: null, guest: false, fail: null, config: { simple_login: true, password_login: true, email_reset: true, allow_guest: true } }))
 vi.mock('../lib/api.js', () => ({
   api: async (path, opts) => { m.calls.push({ path, body: JSON.parse(opts?.body || '{}') }); if (m.fail) throw m.fail; return { ok: true } },
   passwordLogin: async (name, password) => { m.calls.push({ path: 'login', body: { name, password } }); if (m.fail) throw m.fail; return { id: 'u1', name } },
@@ -15,7 +14,7 @@ vi.mock('../lib/api.js', () => ({
   webauthnOK: () => true, passkeyAssertion: vi.fn(),
 }))
 vi.mock('../store/useStore.js', () => {
-  const state = () => ({ config: m.config, S: {}, setUser: u => { m.user = u }, adoptProfile: async () => {}, pushState: async () => {}, pullState: async () => {} })
+  const state = () => ({ config: m.config, S: {}, setUser: u => { m.user = u }, setGuest: g => { m.guest = g }, adoptProfile: async () => {}, pushState: async () => {}, pullState: async () => {} })
   const useStore = s => s ? s(state()) : state(); useStore.getState = state
   return { useStore, hasData: () => false }
 })
@@ -27,7 +26,7 @@ const button = text => [...host.querySelectorAll('button')].find(b => b.textCont
 const type = (name, value) => act(() => { const el = host.querySelector(`[name="${name}"]`); Object.getOwnPropertyDescriptor(el.constructor.prototype, 'value').set.call(el, value); el.dispatchEvent(new Event('input', { bubbles: true })) })
 const submit = async () => { act(() => host.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))); await settle() }
 const mount = props => act(() => root.render(<SimpleLogin {...props} />))
-beforeEach(() => { m.calls = []; m.sheets = []; m.user = null; m.fail = null; window.location.hash = '#/home'; host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host) })
+beforeEach(() => { m.calls = []; m.sheets = []; m.user = null; m.guest = false; m.fail = null; m.config = { simple_login: true, password_login: true, email_reset: true, allow_guest: true }; window.location.hash = '#/home'; host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host) })
 afterEach(() => act(() => { root.unmount(); host.remove() }))
 it('offers only simple sign-in and signs into the named profile', async () => {
   mount(); expect(host.querySelector('[autocomplete="username"]')).toBeTruthy(); expect(host.querySelector('[autocomplete="current-password"]')).toBeTruthy()
@@ -90,5 +89,22 @@ it('sensitive account actions offer current-password confirmation without passke
 it('re-authentication after sync expires opens the simple flow without legacy recovery choices', () => {
   signInAgain(); act(() => root.render(m.sheets[0](() => {})))
   expect(host.querySelector('[autocomplete="username"]')).toBeTruthy()
+  expect(button('Continue without account')).toBeUndefined()
   expect(host.textContent).not.toMatch(/passkey|other device/i)
+})
+it('accepts long email addresses on sign-in and respects email_reset and allow_guest flags', async () => {
+  const longEmail = 'very.long.recovery.address.for.personal.gym@example.org'
+  mount()
+  expect(host.querySelector('[name="username"]').maxLength).toBe(254)
+  type('username', longEmail); type('password', 'abc123'); await submit()
+  expect(m.calls[0].body.name).toBe(longEmail)
+
+  act(() => button('Continue without account').click())
+  expect(m.guest).toBe(true)
+
+  m.config = { email_reset: false, allow_guest: false }
+  mount()
+  expect(button('Forgot password?')).toBeUndefined()
+  expect(button('Have a reset code?')).toBeTruthy()
+  expect(button('Continue without account')).toBeUndefined()
 })

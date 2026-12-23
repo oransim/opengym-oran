@@ -820,7 +820,6 @@ function readBody(req) {
 // A caller-supplied field that is meant to be text. String() alone is not safe on a parsed body:
 // `{"code":{"toString":1}}` is valid JSON and String() throws on it.
 const text = v => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
-const b64uToBuf = s => Buffer.from(s, 'base64url');
 
 /* ---------- live presence (in-memory) ---------- */
 // Clients heartbeat /api/activity while a workout is on screen; the admin dashboard reads who's
@@ -1032,7 +1031,6 @@ function auditFail(req, ev, f) {
 // Account names are reserved across all profiles. A legacy profile without a
 // password can receive a setup email without another user taking its name.
 const hasPassword = u => !!(u && u.pw && typeof u.pw.h === 'string');
-// PASSWORD_LOGIN off, a password kept from when it was on neither signs in nor proves anything
 const passwordHolder = k => db.users.find(u => hasPassword(u) && nameKey(u.name) === k) || null;
 const holdsName = u => !!u;
 // An e-mail is a second name to sign in with (see "e-mail as a sign-in name" below), so a name
@@ -1253,7 +1251,7 @@ const passwordRoutes = {
       strikeAddress(req, 'signup');
       return json(res, 403, { error: 'a valid invite code is required', code: 'invite' });
     }
-    const problem = passwordProblem(body.password, name);
+    const problem = passwordProblem(body.password);
     if (problem) return policyError(res, problem);
     const taken = () => json(res, 409, { error: 'another profile already signs in with this name', code: 'name-taken' });
     // A name is also matched against every sign-in e-mail (nameTaken), so a name that is an
@@ -1321,7 +1319,7 @@ const passwordRoutes = {
     if (!s) return json(res, 401, { error: 'not signed in' });
     const { user } = s;
     const body = await readBody(req);
-    const problem = passwordProblem(body.next, user.name);
+    const problem = passwordProblem(body.next);
     if (problem) return policyError(res, problem);
     const taken = () => json(res, 409, { error: 'another profile already signs in with this name', code: 'name-taken' });
     if (nameTaken(user.name, user.id)) return taken();
@@ -1434,7 +1432,7 @@ const passwordRoutes = {
       return json(res, 403, { error: 'this account has been disabled', code: 'disabled' });
     }
     // The code is good and stays good until a password is actually set with it.
-    const problem = passwordProblem(body.next, user.name);
+    const problem = passwordProblem(body.next);
     if (problem) return policyError(res, problem);
     if (nameTaken(user.name, user.id)) return taken();
     const h = await hashPassword(body.next);
@@ -1694,7 +1692,6 @@ const routes = {
   // The account's own delete (App Store rule 5.1.1(v): an app you can sign up in lets you leave
   // it too). Everything goes, exactly as when an admin deletes it (removeAccount). Two things
   // stand in front of it: the account's name, typed back by its owner, and the current password.
-  // A paired phone can prove ownership with its device token when no password is set.
   // The last admin is refused while anyone
   // else is left, since nobody could then run the instance from the app; alone on it, they may
   // go. The session ends with the account: its cookie is cleared here, and any other session
@@ -2072,11 +2069,8 @@ const routes = {
     json(res, 200, {
       user: {
         id: u.id, name: u.name, created: u.created || null, disabled: !!u.disabled, admin: isAdmin(u), owner: isOwner(u), invitedBy: u.invitedBy || null,
-        // Only on an instance with password sign-in: whether they have one, and until when an
-        // unused reset code is good.
         password: hasPassword(u), email: u.email || null, resetUntil: u.pwReset?.exp > Date.now() ? u.pwReset.exp : null,
-        // Until when an unused recovery code is good (#584), on every instance.
-        },
+      },
       unit: S.unit || 'kg',
       lastSync: lastSyncOf(u, S),
       routines: records(S.routines).map(r => ({ id: r.id, name: r.name, emoji: r.emoji, count: records(r.ex).length })),
