@@ -1,5 +1,5 @@
-/* The one way the MCP server writes: through the openGym api, as the app's own devices do.
-   Reads stay on the data directory (state.js). A write goes over HTTP because PUT /api/data is
+/* HTTP reads and all writes go through the openGym api, as the app's own devices do.
+   Stdio reads use the data directory (state.js). A write goes over HTTP because PUT /api/data is
    the only place a profile's document is compared and written in one step — a second process
    renaming the same file underneath it has no lock to take, so a phone's push landing in between
    would be lost — and because that route is what stamps a change so every device's next merge

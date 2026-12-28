@@ -1,0 +1,7 @@
+**
+!mcp/package.json
+!mcp/package-lock.json
+!mcp/src/**
+!frontend/package.json
+!frontend/src/lib/**
+!api/shared/**

@@ -3,7 +3,7 @@
  * src/lib/app-icon-variants.js and the dumbbell in resources/icon.svg.
  *
  * The glyph is five rectangles, so this draws them itself (4x4 to 8x8 samples per pixel for the
- * edges) and writes the PNGs with node:zlib: no sharp or resvg to install, and the same bytes on
+ * edges) and writes the PNGs with node:zlib: no sharp or resvg to install, and the same pixels on
  * every machine, which the test checks. A variant with `art` (Halloween) is a hand-made SVG
  * instead, drawn by the small renderer below (rect, circle, line, polyline, polygon, one radial
  * gradient). Written per variant:
@@ -16,7 +16,7 @@
  *
  * Usage: node scripts/app-icons.mjs            write everything
  *        node scripts/app-icons.mjs --check    exit 1 when a committed file differs from a fresh draw */
-import { deflateSync } from 'node:zlib'
+import { deflateSync, inflateSync } from 'node:zlib'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -197,6 +197,19 @@ function png(w, h, pixels, ch) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))])
 }
 
+// Some Node builds use different zlib compressors. Compare the uncompressed
+// scanlines while still checking our exact header, chunk boundaries and CRCs.
+export function sameIcon(file, expected) {
+  if (file.equals(expected)) return true
+  if (file.length < 57 || !file.subarray(0, 33).equals(expected.subarray(0, 33))
+      || !file.subarray(-12).equals(expected.subarray(-12))) return false
+  const compressed = file.subarray(41, -16)
+  if (!chunk('IDAT', compressed).equals(file.subarray(33, -12))) return false
+  const pixels = inflateSync(expected.subarray(41, -16))
+  try { return inflateSync(compressed, { maxOutputLength: pixels.length }).equals(pixels) }
+  catch { return false }
+}
+
 /** Width, height and whether the PNG has an alpha channel, read from its header. */
 export function pngInfo(buf) {
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), alpha: buf[25] === 6 || buf[25] === 4 }
@@ -249,7 +262,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const body = make()
     const buf = Buffer.isBuffer(body) ? body : Buffer.from(body)
     if (check) {
-      if (!existsSync(p) || !readFileSync(p).equals(buf)) bad.push(rel)
+      const file = existsSync(p) && readFileSync(p)
+      if (!file || !(rel.endsWith('.png') ? sameIcon(file, buf) : file.equals(buf))) bad.push(rel)
       continue
     }
     mkdirSync(dirname(p), { recursive: true })

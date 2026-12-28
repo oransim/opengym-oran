@@ -1,0 +1,26 @@
+# Add with -f docker-compose.yml -f docker-compose.mcp.yml after pairing (mcp/README.md).
+services:
+  mcp:
+    build:
+      context: .
+      dockerfile: mcp/Dockerfile
+    restart: unless-stopped
+    # Reach the API on loopback without a host port, data mount or external DNS.
+    network_mode: service:api
+    depends_on:
+      api:
+        condition: service_started
+        restart: true
+    env_file: mcp/.env
+    environment:
+      OPENGYM_URL: http://127.0.0.1:${PORT:-3000}
+      MCP_BIND: 0.0.0.0
+      MCP_PORT: 8787
+      MCP_ORIGIN: ${ORIGIN:-http://localhost:8080}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  web:
+    environment:
+      MCP_ENABLED: "1"

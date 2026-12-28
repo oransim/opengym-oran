@@ -4,6 +4,7 @@ A personal, self-hosted fitness tracker for workouts and gym or class visits. Th
 
 ## What this fork adds
 
+- Connect coding agents via [MCP over Tailscale](mcp/README.md#streamable-http-over-tailscale) with optional workout logging.
 - Create a gym or class visit, such as climbing, yoga, or Pilates, alongside exercise routines.
 - Put visits on the weekly plan or schedule a specific date.
 - Start a visit, see elapsed time, and finish it to save the duration in history.
@@ -18,6 +19,10 @@ The Routines screen links to the searchable library. Selecting an entry adds a n
 
 The phone experience is the web app: open your HTTPS address in a browser and add it to the home screen. No separate mobile app or app-store release is needed for this setup.
 
+## Deploy to a Tailscale server
+
+[Set up CI and deployment](deploy/README.md) to publish tested images on main and deploy a selected commit from your Mac. Run `python3 -B deploy/rehearse.py` to test deployment and rollback locally with disposable data.
+
 ## Run locally
 
 ```bash
@@ -28,7 +33,7 @@ docker compose up -d --build
 curl http://localhost:8080/api/health
 ```
 
-Open <http://localhost:8080> and create your profile. `docker compose up --build` builds both containers from this repository. After GitHub Actions is enabled and the tests pass on `main`, the workflow publishes `ghcr.io/oransim/opengym-oran-api:edge` and `ghcr.io/oransim/opengym-oran-web:edge`.
+Open <http://localhost:8080> and create your profile. `docker compose up --build` builds both containers from this repository. After GitHub Actions is enabled and the tests pass on `main`, the image workflow publishes API, web and MCP images to GHCR with matching commit tags.
 
 The web app uses username and password, with email links for forgotten passwords. New passwords need at least 6 characters. Browser sessions last 90 days by default. Configure a separate SMTP sender. For an existing account without a password, use the setup command in the self-hosting guide. See [account setup and email recovery](docs/SELF_HOSTING.md#usernamepassword-login-and-email-recovery).
 

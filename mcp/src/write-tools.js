@@ -127,7 +127,7 @@ export const logWorkout = {
     dry_run: z.boolean().optional().describe('Build and return the preview without saving anything.'),
     allow_duplicate: z.boolean().optional().describe('Log it even though the same sets are already logged that day (a genuine second session). Give it a different start or name too.'),
   },
-  handler: async (params, { env = process.env, fetchImpl } = {}) => {
+  handler: async (params, { env = process.env, fetchImpl, remote = false } = {}) => {
     const cfg = apiConfig(env)
     const opts = fetchImpl ? { fetchImpl } : {}
     // One clock for every attempt: a retry after a conflict files the same workout, not a later one.
@@ -142,7 +142,9 @@ export const logWorkout = {
     const uid = me.body?.user?.id
     // A guard that cannot read whose token this is refuses rather than steps aside.
     if (typeof uid !== 'string' || !uid) throw fail('EAPI', 'the openGym server did not say which profile OPENGYM_TOKEN belongs to (GET /api/me); nothing was saved')
-    const local = localUid()
+    // In HTTP mode the same server-side pairing supplies every read and write.
+    // Never consult an unrelated ./data directory in the process working directory.
+    const local = remote ? null : localUid()
     if (local && local !== uid) {
       // The ids go to the operator on stderr, not into the model's context (state.js ambiguousUid).
       console.error(`[opengym-mcp] OPENGYM_TOKEN is for profile ${uid}, this server reads ${local}`)
@@ -182,7 +184,7 @@ export const logWorkout = {
       }
       const put = await apiFetch(cfg, '/api/data', { ...opts, method: 'PUT', body: { state: S, baseRev: got.body.rev ?? 0, ...(typeof doc._wid === 'string' ? { baseWid: doc._wid } : {}) } })
       if (put.status !== 409) {
-        invalidate()
+        if (!remote) invalidate()
         saves.push(now)
         // The operator's trail (stderr, as the profile guard's): which workout went in, for what
         // day and at which revision. Never the token, and nothing the model sees.

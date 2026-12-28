@@ -3,6 +3,9 @@
 // Needs api/'s dependencies (`npm ci` in api/). Without them it skips on a laptop and fails in CI,
 // so a green run there always means it ran.
 import { describe, test, expect, beforeAll, afterAll } from 'vitest'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { once } from 'node:events'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -11,7 +14,7 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const API = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'api')
-const HAVE_API = fs.existsSync(path.join(API, 'node_modules', '@simplewebauthn', 'server'))
+const HAVE_API = fs.existsSync(path.join(API, 'node_modules', 'web-push'))
 if (!HAVE_API && process.env.CI) throw new Error('api/node_modules is missing: run `npm ci` in api/ before the MCP tests in CI')
 
 const SECRET = crypto.randomBytes(32).toString('hex')
@@ -155,5 +158,33 @@ describe.skipIf(!HAVE_API)('log_workout against the real api', () => {
     expect(days).toEqual([...days].sort())
     // into the past: a backfill, so the confirmed weight stays where the device left it
     expect(after.exWeights['0025']).toEqual(DOC.exWeights['0025'])
+  })
+
+  test('a generic HTTP client can log a workout when enabled and immediately read it back', async () => {
+    const { createHttpServer } = await import('../src/http.js')
+    const key = crypto.randomBytes(32).toString('hex')
+    const server = createHttpServer({ ...env(), MCP_KEY: key, MCP_ALLOW_WRITES: '1' })
+    const client = new Client({ name: 'http-test', version: '1.0' })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    try {
+      const url = new URL('http://127.0.0.1:' + server.address().port + '/mcp')
+      await client.connect(new StreamableHTTPClientTransport(url, {
+        requestInit: { headers: { authorization: 'Bearer ' + key } },
+      }))
+      const { tools } = await client.listTools()
+      expect(tools.find(t => t.name === 'log_workout').annotations.readOnlyHint).toBe(false)
+      const result = await client.callTool({ name: 'log_workout', arguments: {
+        name: 'HTTP session', exercises: [{ exercise: '0025', sets: [{ reps: 6, weight: 85 }] }],
+      } })
+      const workout = JSON.parse(result.content[0].text)
+      expect(workout.logged).toBe(true)
+      expect(stored().workouts.some(w => w.id === workout.workout_id)).toBe(true)
+      const read = await client.callTool({ name: 'get_workout', arguments: { workout_id: workout.workout_id } })
+      expect(read.content[0].text).toContain('HTTP session')
+    } finally {
+      await client.close()
+      server.close()
+    }
   })
 })

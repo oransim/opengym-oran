@@ -1,0 +1,31 @@
+# Install as .github/workflows/production.yml in the PRIVATE deployment repository.
+name: Deploy openGym
+run-name: openGym ${{ inputs.release }} by @${{ github.actor }}
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Full tested main SHA or rollback
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: opengym-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == true
+    runs-on: [self-hosted, linux, opengym-production]
+    environment: production
+    timeout-minutes: 30
+    steps:
+      # No public checkout, untrusted ref, shell interpolation or app secrets in Actions.
+      - name: Deploy verified images and probe the stack
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          set -euo pipefail
+          python3 /opt/opengym/runner.py "$RELEASE"
+          printf 'Healthy openGym deployment after `%s`\n' "$RELEASE" >> "$GITHUB_STEP_SUMMARY"

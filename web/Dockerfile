@@ -92,6 +92,7 @@ COPY catalogue/media/ /usr/share/nginx/html/exercise-media/
 # Set Default ENVs for nginx
 ENV NGINX_PORT=80
 ENV BACKEND=api
+ENV MCP_ENABLED=0
 ENV PORT=3000
 # The DNS nginx asks about BACKEND on every /api request. Docker's embedded resolver by
 # default, which is correct for compose. Nothing listens on it elsewhere, and an unreachable

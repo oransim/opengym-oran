@@ -1,29 +1,98 @@
 # openGym MCP server
 
-A [Model Context Protocol](https://modelcontextprotocol.io) bridge that lets an external LLM
-application (Claude Desktop, Cursor, Cline, Continue, etc.) read your openGym profile —
-routines, workouts, body-weight log, estimated 1RMs, and muscle balance — directly from your
-self-hosted `./data` directory, and log a workout you describe to it.
+Connect a [Model Context Protocol](https://modelcontextprotocol.io) client to your routines,
+workouts, body weight, estimated 1RMs and muscle balance. The tools use the same training
+functions as the app. Workout logging is optional.
 
-It runs locally as a stdio process spawned by the LLM client and adds no new container. The
-read tools need no authentication: they read the same `state-<uid>.json` files the openGym api
-already writes, and the LLM never sees VAPID keys or session secrets. The one write
-tool, `log_workout`, is off until you pair it with your server (see
-[Logging workouts](#logging-workouts)).
+- For coding agents on your tailnet, use [Streamable HTTP](#streamable-http-over-tailscale).
+- For an agent running alongside the data directory, use [local stdio](#local-stdio).
 
-The numbers it answers with are computed by the **same pure functions the React UI uses**
-(`frontend/src/lib/*.js`) — `estimate1RM`, `loadOfWorkouts`, `effectiveRoutine`, etc. — so a
-"what's my bench 1RM?" answer matches the Stats screen exactly.
+## Streamable HTTP over Tailscale
 
-> Phase 1 of a multi-phase plan, plus the first write tool. See **Roadmap** below.
+If Tailscale Serve already points to openGym's web port, use that same HTTPS address.
+The optional Compose file adds an authenticated `/mcp` route to nginx. It also works under
+`BASE_PATH`, such as `/gym/mcp`. No additional host port is published. The route is reachable
+wherever the web app is reachable, so keep the web app private for tailnet-only access.
+The machine running the agent must be able to reach that address.
 
-## Quick start
+### Enable the endpoint
+
+1. Sign in to the profile you want to share. Open **Settings → Account → Pair the mobile app**.
+   Confirm your password in openGym to get a single-use code, valid for five minutes.
+2. On the openGym host, run these commands from the repository root with Node 22 or later.
+   Substitute the app URL and code. The first command creates a private, git-ignored
+   `mcp/.env` and prints the **MCP key**. Store that key in the agent's secret store.
+
+   ```sh
+   node mcp/scripts/pair.mjs https://gym.example.ts.net ABCD-1234 --http
+   docker compose -f docker-compose.yml -f docker-compose.mcp.yml up -d --build
+   ```
+
+3. Configure the client using the fields below. Client configuration file formats vary.
+
+   | Field | Value |
+   | --- | --- |
+   | Name | `opengym` |
+   | Transport | Streamable HTTP |
+   | URL | `https://gym.example.ts.net/mcp` |
+   | Authorization header | `Bearer <MCP key>` |
+
+   If the client asks for a bearer token, enter the key alone. Ask the agent to list your
+   routines. An unauthenticated request should return 401. An authenticated GET returns 405
+   because this stateless server answers POST requests directly with JSON. Clients that send
+   an Origin header must match the app's `ORIGIN` exactly.
+
+All holders of the key share one paired profile. By default only the nine read tools are
+registered. To allow all of those clients to log workouts, change `MCP_ALLOW_WRITES=1` in
+`mcp/.env` and recreate the service. Use both Compose files when updating the stack.
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.mcp.yml up -d --force-recreate --no-deps mcp
+```
+
+Keep `OPENGYM_TOKEN` on the server. It grants full account access. HTTP tools use it to
+retrieve the paired profile directly from the API on each call. The container has no data
+mount. **Sign out everywhere** revokes the pairing. To renew an expired pairing, run
+`pair.mjs` without `--http` with a new code, replace only `OPENGYM_TOKEN` in `mcp/.env`,
+and recreate the service. To revoke agents, replace `MCP_KEY` with the output of
+`openssl rand -hex 32` and recreate the service. The MCP key persists across re-pairing
+unless you rotate it.
+
+Without Docker, run `npm ci --prefix mcp` then `npm --prefix mcp run start:http` after
+pairing. The listener defaults to `127.0.0.1:8787/mcp`. Forward the HTTPS path to that
+listener. If needed, set `MCP_ORIGIN` in `mcp/.env` to allow a specific browser origin.
+
+### Agents that only support stdio
+
+On the agent machine, install the dependencies with `npm ci --prefix mcp`. Use the
+following launcher with your client's secret injection mechanism. It speaks stdio to
+the agent and forwards MCP messages to the same HTTP endpoint over your tailnet.
+
+```json
+{
+  "mcpServers": {
+    "opengym": {
+      "command": "node",
+      "args": ["/absolute/path/to/openGym/mcp/scripts/remote-stdio.mjs"],
+      "env": {
+        "MCP_URL": "https://gym.example.ts.net/mcp",
+        "MCP_KEY": "<MCP key>"
+      }
+    }
+  }
+}
+```
+
+## Local stdio
+
+The client can launch the MCP server directly on the machine holding openGym's data.
+Reads use the files on disk. Workout logging needs [pairing](#pairing).
 
 ### 1. Install
 
 ```bash
 cd mcp
-npm install
+npm ci
 ```
 
 ### 2. Point it at your data
@@ -118,6 +187,8 @@ the server revision it landed at. Workouts it logged have ids starting with `mw`
 
 ### Pairing
 
+These steps apply to local stdio. For HTTP use the [server setup](#enable-the-endpoint).
+
 Writes go through the api rather than straight into `./data`, because the api is what keeps a
 phone's sync and this write from overwriting each other. So the MCP server needs your server's
 address and a sign-in:
@@ -174,50 +245,12 @@ top level) — split into `i18n-core.js` (pure, Node-safe) + `i18n.js` (Vite/Rea
 re-exports from core). `exercises.js` got a one-line `import.meta.env || {}` guard. No new
 dependencies landed in `frontend/`, no public exports changed.
 
-## Design constraints honoured
-
-- **One runtime dependency beyond the MCP SDK:** none. No database driver, no HTTP framework.
-- **No new container.** stdio transport is spawned by the LLM client; nothing to add to
-  `docker-compose.yml`.
-- **No new auth.** The read tools' boundary is the filesystem — same as `docker compose`
-  running on the user's box. No VAPID keys or session secrets ever cross it.
-  `log_workout` uses the paired-session token the phone app already uses; no new kind of
-  credential, no new api route.
-- **No telemetry.** The read tools make no network call. `log_workout` talks to your own
-  openGym server and nothing else. The process exits when the LLM client disconnects.
-
 ## Tests
 
-```bash
-cd mcp && npm test
-```
-
-58 cases seeding state from `frontend/src/lib/demoSeed.js` (the same deterministic fixture
-the public demo runs on). Pins JSON shape and the user-facing edge cases: rest-day override,
-missing routine, zero-workout history, no synced state, superset links, three 1RM formulas.
-"Today" is pinned via `vi.useFakeTimers({ now: ..., toFake: ['Date'] })` so date-dependent
-tools see consistent values regardless of when the suite runs. The pure lib functions have
-their own 92 tests in `frontend/src/lib/*.test.js`.
-
-`log_workout` has two more files: `write-tools.test.js` against a stand-in api (conflicts,
-retries, a rejected token, dry runs, duplicates), and `log-workout.e2e.test.js` against the real
-`api/server.js` on a temp data directory, which needs `npm ci` in `api/` (it skips without it on
-a laptop and fails under `CI`). The workout it builds is tested in
-`frontend/src/lib/log-workout.test.js`.
-
-## Roadmap
-
-- **Done (Phase 1):** read-only stdio, 8 tools, direct `./data` access.
-- **Done (Phase 1.5):** `preview_session` — the policy's next prescription, the opening set
-  rows it produces, and which of plan / confirmed weight / history each number came from.
-- **Phase 2:** read+write over stdio, in pieces (#116). Writes go through the api's own
-  `PUT /api/data` with the revision they read, as a paired device does, rather than into
-  `state-<uid>.json` directly: the api is the one writer of that file, and its sync stamps are
-  what keep a write from being undone by the next phone that merges.
-  - **Done:** `log_workout`, on the paired-session token (`scripts/pair.mjs`).
-  - Next: `add_bodyweight`, `edit_routine`, `assign_weekday`, `override_day`, log corrections.
-- **Phase 3:** Streamable HTTP transport, opt-in 4th container in `docker-compose.yml`. Same
-  tool implementations, second transport — the MCP SDK supports both behind one tool registration.
+Run `npm ci --prefix api` and `npm ci --prefix mcp`, then `npm --prefix mcp test` and
+`npm --prefix mcp run check:node-loadable`. The suite exercises the official SDK client,
+authentication, the stdio bridge, read-only access and workout logging through a temporary
+openGym API. The real API tests require the API dependencies.
 
 ## License
 

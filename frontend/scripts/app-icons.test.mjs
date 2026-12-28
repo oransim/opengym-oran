@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { IOS_SIZE, PREVIEW, ROOT, draw, files, pngInfo, scene } from './app-icons.mjs'
+import { IOS_SIZE, PREVIEW, ROOT, draw, files, pngInfo, sameIcon, scene } from './app-icons.mjs'
 import { APP_ICON_VARIANTS } from '../src/lib/app-icon-variants.js'
 
 const read = rel => readFileSync(join(ROOT, rel), 'utf8')
@@ -33,9 +33,18 @@ describe('generated icon files', () => {
     }
   })
 
+  it('rejects changed pixels and damaged IDAT data', () => {
+    const a = draw(APP_ICON_VARIANTS[0], PREVIEW)
+    const b = draw(APP_ICON_VARIANTS[1], PREVIEW)
+    expect(sameIcon(a, b)).toBe(false)
+    const damaged = Buffer.from(a)
+    damaged[45] ^= 1
+    expect(sameIcon(damaged, a)).toBe(false)
+  })
+
   it('match a fresh draw (the small ones; --check compares them all)', () => {
     for (const v of APP_ICON_VARIANTS) {
-      expect(readFileSync(join(ROOT, `public/app-icons/${v.id}.png`)).equals(draw(v, PREVIEW)), v.id).toBe(true)
+      expect(sameIcon(readFileSync(join(ROOT, `public/app-icons/${v.id}.png`)), draw(v, PREVIEW)), v.id).toBe(true)
     }
   })
 })

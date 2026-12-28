@@ -2,6 +2,8 @@
 
 This fork runs as two containers: a web server and a small API. The API saves account data, routines, workout history, and uploaded media in `./data` on the host.
 
+For deployment from your machine to a private server, follow the [CI and deployment guide](../deploy/README.md). The steps below cover a standalone installation.
+
 ## Local setup
 
 ```bash
@@ -12,7 +14,7 @@ docker compose up -d --build
 curl http://localhost:8080/api/health
 ```
 
-Open <http://localhost:8080>. Docker Compose builds from this source because the fork's registry images have not been published. The web port binds to `127.0.0.1` by default. `docker compose logs -f` shows logs; `docker compose down` stops the containers without deleting `./data`.
+Open <http://localhost:8080>. Docker Compose builds from this source. The web port binds to `127.0.0.1` by default. `docker compose logs -f` shows logs; `docker compose down` stops the containers without deleting `./data`.
 
 ## Username/password login and email recovery
 
@@ -44,6 +46,13 @@ Reset links work once for 30 minutes. Requesting one keeps your current password
 
 The Routines screen includes routine and class libraries packaged with the web app in `frontend/src/lib/routine-catalog.json`. They do not depend on any account remaining on the server. The initial class templates are yoga, Pilates, tricking, climbing, and functional. To add or update templates later, choose **Export plan file** in the app while using kilograms, then run `node scripts/publish-routine-catalog.mjs path/to/exported-plan.json` at the repository root. The script merges routines and classes by name, keeps existing templates that are absent from the export, and includes referenced custom exercises. Review and commit the catalog file, then rebuild the web image. A plan export contains no workouts or weigh-ins.
 
+## Coding agents over Tailscale
+
+The optional [MCP setup](../mcp/README.md#streamable-http-over-tailscale) adds
+`/mcp` to the existing web address. It supports Streamable HTTP and includes a bridge
+for stdio clients. Agents use a separate key for one paired profile. Workout logging
+is disabled by default.
+
 ## Phone access
 
 For a phone browser, put a reverse proxy, tunnel, or Tailscale Serve in front of port 8080 and set the app address in `.env`:
@@ -74,4 +83,4 @@ Create your profile before sharing the address. To restrict new registrations af
 
 Back up the entire `./data` directory, including the database, uploaded media, and session secret. Stop the stack or take a consistent filesystem snapshot before copying it. The default API now runs as UID 10001. A short-lived Compose helper changes ownership of `./data` to UID 10001 before the API starts, including on the first upgrade and after a restore. This changes host file ownership; use an account with access to that UID or `sudo` for host-side backups. The helper must finish successfully before the API starts. A standalone `docker run` deployment must grant UID 10001 ownership of its data mount before starting the image.
 
-To update from source, pull the desired commit, then run `docker compose up -d --build`. Enable GitHub Actions and make `tests-ok` a required check for `main` in the repository ruleset. A successful test run on `main` publishes both `:edge` images and matching `:sha-<full-commit>` images to GitHub Container Registry. Both Compose services use `IMAGE_TAG` from `.env` (default `edge`); set it to one `sha-<full-commit>` value to pull a tested pair or roll back. Run `docker compose pull && docker compose up -d --no-build`, then check `curl http://localhost:8080/api/health` and sign in from your phone. The registry makes new images available; it does not update the running server automatically. Private packages require the server to log in to `ghcr.io` before pulling.
+To update from source, pull the desired commit, then run `docker compose up -d --build`. Enable GitHub Actions and make `tests-ok` a required check for `main` in the repository ruleset. A successful image publication on `main` pushes API, web and MCP images under `:edge` and `:sha-<full-commit>` tags to GitHub Container Registry. Both Compose services use `IMAGE_TAG` from `.env` (default `edge`); set it to one `sha-<full-commit>` value to pull a tested pair or roll back. Run `docker compose pull && docker compose up -d --no-build`, then check `curl http://localhost:8080/api/health` and sign in from your phone. The registry makes new images available; it does not update the running server automatically. Private packages require the server to log in to `ghcr.io` before pulling.

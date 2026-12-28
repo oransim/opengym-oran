@@ -5,3 +5,9 @@ data
 .env
 .git
 *.log
+
+mcp/.env
+coach-auth
+**/.env
+**/coverage
+**/test-results.json*

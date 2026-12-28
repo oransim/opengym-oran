@@ -34,6 +34,9 @@ jobs:
           - image: api
             context: ./api
             file: ./api/Dockerfile
+          - image: mcp
+            context: .
+            file: ./mcp/Dockerfile
           - image: web
             context: .
             file: ./web/Dockerfile
@@ -98,6 +101,7 @@ jobs:
           build-args: |
             VERSION=${{ steps.version_meta.outputs.VERSION }}
             VCS_REF=${{ steps.version_meta.outputs.VCS_REF }}
+            APP_BUILD=${{ github.sha }}
             BUILD_DATE=${{ steps.version_meta.outputs.BUILD_DATE }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
