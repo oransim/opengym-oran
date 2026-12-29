@@ -37,7 +37,7 @@ jobs:
 
           @(
             "### OpenGym Deployed"
-            "- **Commit**: ``$sha`` — $msg"
+            "- **Commit**: ``$sha`` - $msg"
             "- **Health**: ``$($health.StatusCode)`` ``$($health.Content)``"
             "- **URL**: https://desktop-n10cudq.taila04a11.ts.net:8081"
           ) | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
